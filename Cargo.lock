@@ -333,6 +333,7 @@ dependencies = [
  "blake3",
  "clap",
  "gdk-core",
+ "gdk-formats",
  "gdk-gpu",
  "gdk-hle",
  "gdk-loader",
@@ -340,8 +341,10 @@ dependencies = [
  "gdk-shader",
  "memchr",
  "mimalloc",
+ "thiserror",
  "tracing",
  "walkdir",
+ "windows-sys",
 ]
 
 [[package]]

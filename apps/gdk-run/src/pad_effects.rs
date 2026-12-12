@@ -147,7 +147,31 @@ mod host {
     /// The kinds and targets already logged.
     static SEEN: Mutex<Vec<(i32, u32)>> = Mutex::new(Vec::new());
 
-    fn off() -> bool {
+    /// The pad object the title last handed its apply function.
+    static PAD: AtomicUsize = AtomicUsize::new(0);
+
+    /// The title's pad object, 0 before its first effects.
+    pub(crate) fn pad() -> usize {
+        PAD.load(Ordering::Relaxed)
+    }
+
+    /// Whether a connected host controller has adaptive triggers (asked of
+    /// the host at most every [`RESEND`]): what the hooks that stand in for
+    /// such a pad's own build go by.
+    pub(crate) fn has_triggers() -> bool {
+        static ASKED: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
+        let mut asked = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((has, at)) = *asked
+            && at.elapsed() < RESEND
+        {
+            return has;
+        }
+        let has = gdk_gpu::metal_gamepad_effect(0, 7, [0.0; 12]);
+        *asked = Some((has, Instant::now()));
+        has
+    }
+
+    pub(crate) fn off() -> bool {
         std::env::var("MACBOX_PAD_EFFECTS").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false"))
     }
 
@@ -185,6 +209,7 @@ mod host {
         }
         // SAFETY: the function the slot held until `install` replaced it.
         let original: extern "system" fn(*mut c_void, *const c_void) -> u8 = unsafe { std::mem::transmute(original) };
+        PAD.store(pad as usize, Ordering::Relaxed);
         let result = original(pad, list);
         // SAFETY: the title's list; `capture` checks what it reads from it.
         unsafe { capture(list) };
@@ -268,7 +293,7 @@ mod host {
 }
 
 #[cfg(windows)]
-pub(crate) use host::install;
+pub(crate) use host::{has_triggers, install, off, pad};
 
 #[cfg(test)]
 mod tests {

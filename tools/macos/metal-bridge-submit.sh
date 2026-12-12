@@ -4752,7 +4752,8 @@ static NTSTATUS rumble_gamepad(void *p)
 // Trigger kinds: 0 off, 1 feedback (start, strength), 2 weapon (start, end,
 // strength), 3 vibration (start, amplitude, frequency), 4 feedback by position
 // (ten strengths), 5 vibration by position (frequency, ten amplitudes),
-// 6 slope (start, end, start strength, end strength). Light: red, green, blue.
+// 6 slope (start, end, start strength, end strength), 7 nothing (the answer
+// alone: whether a controller has the trigger). Light: red, green, blue.
 // Called from the title's own thread, so it takes its controllers from the
 // framework and not from the slots `poll_gamepad` keeps.
 struct gamepad_effect_args { u64 target, kind, native; double v[12]; };
@@ -4806,6 +4807,9 @@ static NTSTATUS gamepad_effect(void *p)
             }
             case 6:
                 [trigger setModeSlopeFeedbackWithStartPosition:v[0] endPosition:v[1] startStrength:v[2] endStrength:v[3]];
+                break;
+            case 7:
+                // Only asked whether a controller has the trigger.
                 break;
             default:
                 [trigger setModeOff];

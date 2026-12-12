@@ -42,6 +42,48 @@ pub struct PadEffects {
     pub apply_rva: usize,
 }
 
+/// A title's single-strength rumble emitter, for the split between the two
+/// motors that its build for a pad with adaptive triggers uses: the table
+/// entry that holds the emitter, the emitter, and the two-motor emitter with
+/// its object's table.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct PadRumbleCurve {
+    pub slot_rva: usize,
+    pub single_rva: usize,
+    pub dual_rva: usize,
+    pub dual_table_rva: usize,
+}
+
+/// A title's per-frame vehicle trigger producer and what its build for a pad
+/// with adaptive triggers calls after it to put a bump on the throttle
+/// trigger: the producer's call and the functions and names that block uses.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct PadVehicleNotch {
+    pub call_site_rva: usize,
+    pub producer_rva: usize,
+    pub player_vehicle_rva: usize,
+    pub control_mode_rva: usize,
+    pub profile_chooser_rva: usize,
+    pub producer_gate_rva: usize,
+    pub source_find_rva: usize,
+    pub source_get_rva: usize,
+    pub flag_component_rva: usize,
+    pub gear_component_rva: usize,
+    pub notch_source: u32,
+    pub source_type: u32,
+}
+
+/// Where a title's UI runtime can be given a redrawn button icon movie: the
+/// pointer through which it asks for a movie's address, the function that
+/// assigns text to one of its strings, and its lookup of a class by name
+/// (its first instructions whole, with no relative operand).
+#[derive(Debug, Clone, Deserialize)]
+pub struct PadPrompts {
+    pub movie_address_builder_rva: u32,
+    pub string_assign_rva: u32,
+    pub class_lookup: HookSite,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct PresetConfig {
     #[serde(default)]
@@ -74,8 +116,6 @@ pub struct TitleHooksFile {
     #[serde(default)]
     pub ui_pool_series_x: Option<UiPoolPatch>,
     #[serde(default)]
-    pub pad_effects: Option<PadEffects>,
-    #[serde(default)]
     pub lod_scale_rva: Option<usize>,
     #[serde(default)]
     pub lod_scale_field_offset: Option<usize>,
@@ -93,6 +133,14 @@ pub struct TitleHooksFile {
     pub settings_needs_update: Option<HookSite>,
     #[serde(default)]
     pub stream_band: Option<HookSite>,
+    #[serde(default)]
+    pub pad_effects: Option<PadEffects>,
+    #[serde(default)]
+    pub pad_rumble_curve: Option<PadRumbleCurve>,
+    #[serde(default)]
+    pub pad_vehicle_notch: Option<PadVehicleNotch>,
+    #[serde(default)]
+    pub pad_prompts: Option<PadPrompts>,
     #[serde(default)]
     pub presets: BTreeMap<String, PresetConfig>,
 }

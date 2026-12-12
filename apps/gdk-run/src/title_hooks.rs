@@ -651,6 +651,41 @@ pub fn install(
     {
         installed.push(format!("pad_effects@{:#x}", effects.slot_rva));
     }
+    if let Some(curve) = cfg.pad_rumble_curve
+        && crate::pad_rumble_curve::install(image_base, image_size, curve)
+    {
+        installed.push(format!("pad_rumble_curve@{:#x}", curve.slot_rva));
+    }
+    if let Some(site) = cfg.pad_vehicle_notch
+        && crate::pad_vehicle_notch::install(image_base, image_size, site)
+    {
+        installed.push(format!("pad_vehicle_notch@{:#x}", site.call_site_rva));
+    }
+    if let Some(prompts) = &cfg.pad_prompts
+        && !crate::pad_effects::off()
+        && !std::env::var("MACBOX_PAD_PROMPTS").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false"))
+        && let Ok(lookup) = u32::try_from(prompts.class_lookup.rva)
+    {
+        use crate::prompts::{CodeOffset, HookOffsets, PointerOffset, Style, hook, image::LoadedImage};
+        let offsets = HookOffsets {
+            movie_address_builder: PointerOffset(prompts.movie_address_builder_rva),
+            string_assign: CodeOffset(prompts.string_assign_rva),
+            class_lookup: CodeOffset(lookup),
+            // Kept for the run: the hook holds it as long as the title runs.
+            class_lookup_entry: Box::leak(prompts.class_lookup.entry.clone().into_boxed_slice()),
+        };
+        // The pad's own symbols while a connected controller is such a pad,
+        // the title's pictures otherwise.
+        let pick: hook::Pick =
+            Box::new(|| crate::pad_effects::has_triggers().then_some(Style::PlayStation));
+        // SAFETY: the mapped and bound image the profile's hash names, before
+        // any title thread runs.
+        match unsafe { hook::install(&LoadedImage::new(image_base, image_size), offsets, vec![Style::PlayStation], pick) } {
+            Ok(()) => installed.push(format!("pad_prompts@{:#x}", prompts.movie_address_builder_rva)),
+            Err(refused) => tracing::warn!(%refused, "title-hooks: the pad prompts hook was not placed"),
+        }
+    }
+
     println!(
         "title-hooks    preset={preset_name}, output={:?}, scale={:?}, fps={:?}, tex_drop={tex_drop}, lod={:?}, hooks=[{}]",
         output_res,

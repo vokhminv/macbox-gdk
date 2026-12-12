@@ -6,7 +6,12 @@
 mod census;
 mod inspect;
 mod pad_effects;
+mod pad_rumble_curve;
+mod pad_vehicle_notch;
 mod plugins;
+// Ported whole: the looks and keys this front end does not offer stay unused.
+#[allow(dead_code, unfulfilled_lint_expectations)]
+mod prompts;
 mod replay;
 mod run;
 mod shader;

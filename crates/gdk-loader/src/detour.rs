@@ -142,6 +142,58 @@ pub unsafe fn detour(
     Ok(())
 }
 
+/// Makes the direct call at `target` (`E8` and the displacement to `callee`)
+/// call `hook` in place of the function it named, at this one site: the hook
+/// has that function's signature and may call it itself.
+///
+/// # Safety
+/// `target` must be a direct call in mapped code, `hook` must match the
+/// callee's ABI, and no title thread may be executing those bytes.
+pub unsafe fn call_site(
+    image_base: usize,
+    image_size: usize,
+    target: usize,
+    callee: usize,
+    hook: usize,
+) -> Result<(), DetourError> {
+    let rel = i32::try_from(callee as i64 - (target + 5) as i64).map_err(|_| DetourError::Reach(callee))?;
+    let mut expected = [0xE8u8; 5];
+    expected[1..].copy_from_slice(&rel.to_le_bytes());
+    // SAFETY: `target` is mapped readable code of five bytes by caller contract.
+    if unsafe { std::slice::from_raw_parts(target as *const u8, 5) } != expected {
+        return Err(DetourError::Mismatch(target));
+    }
+    let mut pages = PAGES.lock().unwrap_or_else(|e| e.into_inner());
+    let (idx, page, used) = alloc_slot(&mut pages, image_base, image_size, target)?;
+    let relay = page + used;
+    let mut code = Vec::with_capacity(JUMP_LEN);
+    code.extend_from_slice(&JUMP);
+    code.extend_from_slice(&(hook as u64).to_le_bytes());
+    let to = i32::try_from(relay as i64 - (target + 5) as i64).map_err(|_| DetourError::Reach(relay))?;
+    // SAFETY: `page` is our private trampoline page and the call was verified
+    // above while no title threads run. Protections are restored and the
+    // instruction cache flushed.
+    unsafe {
+        let mut target_old = 0u32;
+        if VirtualProtect(target as *const _, 5, PAGE_EXECUTE_READWRITE, &mut target_old) == 0 {
+            return Err(DetourError::Protect(target));
+        }
+        let mut page_old = 0u32;
+        if VirtualProtect(page as *const _, PAGE, PAGE_EXECUTE_READWRITE, &mut page_old) == 0 {
+            VirtualProtect(target as *const _, 5, target_old, &mut target_old);
+            return Err(DetourError::Protect(page));
+        }
+        std::ptr::copy_nonoverlapping(code.as_ptr(), relay as *mut u8, code.len());
+        VirtualProtect(page as *const _, PAGE, PAGE_EXECUTE_READ, &mut page_old);
+        FlushInstructionCache(GetCurrentProcess(), relay as *const _, code.len());
+        pages[idx].1 = used + SLOT;
+        std::ptr::copy_nonoverlapping(to.to_le_bytes().as_ptr(), (target + 1) as *mut u8, 4);
+        VirtualProtect(target as *const _, 5, target_old, &mut target_old);
+        FlushInstructionCache(GetCurrentProcess(), target as *const _, 5);
+    }
+    Ok(())
+}
+
 /// Permanently replaces function at `target` whose prologue matches `entry`
 /// with `hook` (no original-function trampoline is retained).
 ///

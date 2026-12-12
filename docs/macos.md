@@ -204,7 +204,12 @@ input and Core Haptics for rumble, including DualShock 4 controllers that
 expose haptic actuators. `MACBOX_PAD_RUMBLE=0` disables controller vibration.
 A title profile (`MACBOX_TITLE_HOOKS`) with a `[pad_effects]` section also passes
 the title's adaptive trigger and light bar effects on to a DualSense;
-`MACBOX_PAD_EFFECTS=0` leaves them out.
+`MACBOX_PAD_EFFECTS=0` leaves them out. Three more optional sections stand in
+for what a title's build for such a pad does itself: `[pad_rumble_curve]` (the
+split of a single rumble strength between the two motors), `[pad_vehicle_notch]`
+(the bump on the throttle trigger in vehicles) and `[pad_prompts]` (the pad's
+own button symbols in the title's prompts; `MACBOX_PAD_PROMPTS=0` leaves them
+out). All of them act only while a controller with adaptive triggers is connected.
 
 Wine is built with SDL2 (`tools/macos/build-deps.sh`). Wireless Xbox controllers work out of the box. For DualShock 4 / DualSense controllers, if HID input conflicts with SDL2, disable hidraw in the Wine prefix registry (`HKLM\System\CurrentControlSet\Services\WineBus` → `DisableHidraw = 1`).
 
